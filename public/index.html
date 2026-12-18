@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BIN Lookup Database</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; padding: 20px; background: #f4f4f4; color: #222; }
+    .container { max-width: 960px; margin: auto; background: #fff; border: 1px solid #ccc; }
+    .filter-box { background: #2c2c2c; color: #fff; padding: 15px; display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.5fr; gap: 15px; font-size: 13px; }
+    .filter-box h4 { margin: 0 0 8px 0; font-size: 12px; color: #ddd; border-bottom: 1px solid #555; padding-bottom: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    input[type="text"] { width: 100%; padding: 6px; margin-bottom: 8px; border: 1px solid #666; border-radius: 2px; }
+    .actions { background: #1f1f1f; padding: 10px; text-align: center; }
+    .btn { padding: 7px 18px; border: none; border-radius: 3px; cursor: pointer; font-weight: bold; color: #fff; margin: 0 5px; }
+    .btn-reset { background: #6c8ebf; }
+    .btn-filter { background: #4a6fa5; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+    th { background: #2c2c2c; color: #fff; text-align: left; padding: 8px 10px; }
+    td { padding: 8px 10px; border-bottom: 1px solid #e0e0e0; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; padding: 12px; font-size: 13px; }
+    .pagination button { padding: 5px 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="filter-box">
+    <div>
+      <h4>BINS</h4>
+      <input type="text" id="binInput" placeholder="e.g. 450012">
+    </div>
+    <div>
+      <h4>VENDOR</h4>
+      <div class="grid-2">
+        <label><input type="checkbox" class="vendor" value="VISA"> Visa</label>
+        <label><input type="checkbox" class="vendor" value="MASTERCARD"> MC</label>
+        <label><input type="checkbox" class="vendor" value="AMEX"> Amex</label>
+        <label><input type="checkbox" class="vendor" value="DISCOVER"> Discover</label>
+      </div>
+    </div>
+    <div>
+      <h4>LEVEL</h4>
+      <div class="grid-2">
+        <label><input type="checkbox" class="level" value="CLASSIC"> Classic</label>
+        <label><input type="checkbox" class="level" value="GOLD"> Gold</label>
+        <label><input type="checkbox" class="level" value="PLATINUM"> Platinum</label>
+        <label><input type="checkbox" class="level" value="BUSINESS"> Business</label>
+      </div>
+    </div>
+    <div>
+      <h4>REGION & TYPE</h4>
+      <input type="text" id="bankInput" placeholder="Bank Name">
+      <input type="text" id="countryInput" placeholder="Country (e.g. CA, IN, US)">
+      <div style="display: flex; gap: 10px; margin-top: 6px;">
+        <label><input type="checkbox" class="type" value="CREDIT"> Credit</label>
+        <label><input type="checkbox" class="type" value="DEBIT"> Debit</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-reset" onclick="resetFilters()">Reset</button>
+    <button class="btn btn-filter" onclick="fetchBins(1)">Filter</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>BIN</th>
+        <th>VENDOR</th>
+        <th>LEVEL</th>
+        <th>TYPE</th>
+        <th>BANK</th>
+        <th>COUNTRY</th>
+      </tr>
+    </thead>
+    <tbody id="resultsBody"></tbody>
+  </table>
+
+  <div class="pagination">
+    <span id="statusText">Loading...</span>
+    <div>
+      <button id="prevBtn" onclick="changePage(-1)">« Previous</button>
+      <button id="nextBtn" onclick="changePage(1)">Next »</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentPage = 1;
+  let totalPages = 1;
+
+  function getChecked(className) {
+    return Array.from(document.querySelectorAll(`.${className}:checked`)).map(el => el.value).join(",");
+  }
+
+  async function fetchBins(page = 1) {
+    currentPage = page;
+    const params = new URLSearchParams({
+      bin: document.getElementById("binInput").value.trim(),
+      bank: document.getElementById("bankInput").value.trim(),
+      country: document.getElementById("countryInput").value.trim(),
+      vendor: getChecked("vendor"),
+      level: getChecked("level"),
+      type: getChecked("type"),
+      page: currentPage,
+      limit: 15
+    });
+
+    const res = await fetch(`/api/bins?${params.toString()}`);
+    const result = await res.json();
+    totalPages = result.totalPages || 1;
+
+    const tbody = document.getElementById("resultsBody");
+    tbody.innerHTML = result.data.length
+      ? result.data.map(row => `
+          <tr>
+            <td>${row.bin}</td>
+            <td>${row.vendor || "-"}</td>
+            <td>${row.level || "-"}</td>
+            <td>${row.type || "-"}</td>
+            <td>${row.bank || "-"}</td>
+            <td>${row.country || "-"}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="6" style="text-align:center;">Koi result nahi mila.</td></tr>`;
+
+    document.getElementById("statusText").innerText = `Page ${result.page} of ${totalPages} (Total ${result.total} BINs)`;
+    document.getElementById("prevBtn").disabled = currentPage <= 1;
+    document.getElementById("nextBtn").disabled = currentPage >= totalPages;
+  }
+
+  function changePage(step) {
+    fetchBins(currentPage + step);
+  }
+
+  function resetFilters() {
+    document.querySelectorAll("input[type='text']").forEach(el => el.value = "");
+    document.querySelectorAll("input[type='checkbox']").forEach(el => el.checked = false);
+    fetchBins(1);
+  }
+
+  fetchBins(1);
+</script>
+
+</body>
+</html>
