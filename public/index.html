@@ -3,89 +3,158 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BIN Lookup Database</title>
+  <title>Multi-Source BIN Lookup & Cross-Check</title>
   <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
-    body { margin: 0; padding: 20px; background: #f4f4f4; color: #222; }
-    .container { max-width: 960px; margin: auto; background: #fff; border: 1px solid #ccc; }
-    .filter-box { background: #2c2c2c; color: #fff; padding: 15px; display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.5fr; gap: 15px; font-size: 13px; }
-    .filter-box h4 { margin: 0 0 8px 0; font-size: 12px; color: #ddd; border-bottom: 1px solid #555; padding-bottom: 4px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-    label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-    input[type="text"] { width: 100%; padding: 6px; margin-bottom: 8px; border: 1px solid #666; border-radius: 2px; }
-    .actions { background: #1f1f1f; padding: 10px; text-align: center; }
-    .btn { padding: 7px 18px; border: none; border-radius: 3px; cursor: pointer; font-weight: bold; color: #fff; margin: 0 5px; }
+    body { margin: 0; padding: 12px; background: #f0f2f5; color: #222; }
+    .container { max-width: 1080px; margin: auto; background: #fff; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
+
+    /* Status Bar */
+    .source-bar { background: #181818; color: #ccc; padding: 8px 14px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 11px; margin-right: 4px; }
+    .pill-ok { background: #1e4620; color: #a5d6a7; }
+    .pill-fail { background: #5c1919; color: #ef9a9a; }
+    .pill-load { background: #4a3b00; color: #ffe082; }
+
+    /* Filters */
+    .filter-box { background: #2c2c2c; color: #fff; padding: 14px; display: grid; grid-template-columns: 1fr 1.2fr 1.8fr 1.5fr; gap: 14px; font-size: 12.5px; }
+    .filter-box h4 { margin: 0 0 8px 0; font-size: 11.5px; color: #ddd; border-bottom: 1px solid #555; padding-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+    label { display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+    input[type="text"] { width: 100%; padding: 6px 8px; margin-bottom: 8px; border: 1px solid #666; border-radius: 2px; font-size: 13px; }
+
+    /* Actions */
+    .actions { background: #1f1f1f; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+    .btn { padding: 7px 20px; border: none; border-radius: 3px; cursor: pointer; font-weight: bold; color: #fff; font-size: 13px; }
     .btn-reset { background: #6c8ebf; }
-    .btn-filter { background: #4a6fa5; }
-    table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
-    th { background: #2c2c2c; color: #fff; text-align: left; padding: 8px 10px; }
-    td { padding: 8px 10px; border-bottom: 1px solid #e0e0e0; }
-    tr:nth-child(even) { background: #f9f9f9; }
-    .pagination { display: flex; justify-content: space-between; align-items: center; padding: 12px; font-size: 13px; }
-    .pagination button { padding: 5px 12px; cursor: pointer; }
+    .btn-filter { background: #3b6ea5; }
+    .btn:hover { opacity: 0.9; }
+    .mismatch-toggle { color: #ffcc80; font-size: 12.5px; font-weight: bold; margin-left: 10px; }
+
+    /* Table */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 720px; }
+    th { background: #2c2c2c; color: #fff; text-align: left; padding: 9px 10px; white-space: nowrap; }
+    td { padding: 8px 10px; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
+    tr:nth-child(even) { background: #fafafa; }
+
+    /* Cross-check badges */
+    .badge-mismatch { display: inline-block; background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; padding: 1px 6px; border-radius: 3px; font-size: 11px; font-weight: bold; margin-bottom: 4px; }
+    .badge-match { font-size: 11px; color: #2e7d32; margin-top: 2px; }
+    .src-row { font-size: 12px; margin-top: 2px; }
+    .src-tag { display: inline-block; background: #e3f2fd; color: #1565c0; padding: 0 5px; border-radius: 2px; font-size: 10.5px; font-weight: bold; margin-right: 4px; }
+    details summary { cursor: pointer; font-size: 11px; color: #555; margin-top: 3px; }
+    .detail-box { margin-top: 4px; padding: 5px; background: #f5f5f5; border-left: 2px solid #999; font-size: 11.5px; }
+
+    /* Pagination */
+    .pagination { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 12px 14px; font-size: 13px; background: #f9f9f9; border-top: 1px solid #ddd; }
+    .pagination button { padding: 6px 14px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 3px; }
+    .pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    @media (max-width: 768px) {
+      .filter-box { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 480px) {
+      .filter-box { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
 
 <div class="container">
+  <!-- Live Repo Loading Status Bar -->
+  <div class="source-bar">
+    <div id="sourcesList"><span class="pill pill-load">⏳ GitHub repos load ho rahi hain...</span></div>
+    <div id="totalLoaded"></div>
+  </div>
+
+  <!-- Filters -->
   <div class="filter-box">
     <div>
       <h4>BINS</h4>
       <input type="text" id="binInput" placeholder="e.g. 450012">
     </div>
+
     <div>
       <h4>VENDOR</h4>
       <div class="grid-2">
         <label><input type="checkbox" class="vendor" value="VISA"> Visa</label>
         <label><input type="checkbox" class="vendor" value="MASTERCARD"> MC</label>
         <label><input type="checkbox" class="vendor" value="AMEX"> Amex</label>
+        <label><input type="checkbox" class="vendor" value="MAESTRO"> Maestro</label>
         <label><input type="checkbox" class="vendor" value="DISCOVER"> Discover</label>
+        <label><input type="checkbox" class="vendor" value="DINERS CLUB"> DCI</label>
+        <label><input type="checkbox" class="vendor" value="JCB"> JCB</label>
+        <label><input type="checkbox" class="vendor" value="UNIONPAY"> UnionPay</label>
       </div>
     </div>
+
     <div>
       <h4>LEVEL</h4>
       <div class="grid-2">
         <label><input type="checkbox" class="level" value="CLASSIC"> Classic</label>
-        <label><input type="checkbox" class="level" value="GOLD"> Gold</label>
-        <label><input type="checkbox" class="level" value="PLATINUM"> Platinum</label>
         <label><input type="checkbox" class="level" value="BUSINESS"> Business</label>
+        <label><input type="checkbox" class="level" value="GOLD"> Gold</label>
+        <label><input type="checkbox" class="level" value="CORPORATE"> Corporate</label>
+        <label><input type="checkbox" class="level" value="PLATINUM"> Platinum</label>
+        <label><input type="checkbox" class="level" value="INFINITE"> Infinite</label>
+        <label><input type="checkbox" class="level" value="SIGNATURE"> Signature</label>
+        <label><input type="checkbox" class="level" value="CASH"> Cash</label>
+        <label><input type="checkbox" class="level" value="STANDARD"> Standard</label>
+        <label><input type="checkbox" class="level" value="PURCHASING"> Purchasing</label>
+        <label><input type="checkbox" class="level" value="PREPAID"> Prepaid</label>
+        <label><input type="checkbox" class="level" value="VIRTUAL"> Virtual</label>
       </div>
     </div>
+
     <div>
-      <h4>REGION & TYPE</h4>
+      <h4>REGION</h4>
       <input type="text" id="bankInput" placeholder="Bank Name">
-      <input type="text" id="countryInput" placeholder="Country (e.g. CA, IN, US)">
-      <div style="display: flex; gap: 10px; margin-top: 6px;">
+      <input type="text" id="countryInput" placeholder="Country Code (e.g. IN, CA, US)">
+
+      <h4 style="margin-top: 6px;">TYPE</h4>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
         <label><input type="checkbox" class="type" value="CREDIT"> Credit</label>
         <label><input type="checkbox" class="type" value="DEBIT"> Debit</label>
+        <label><input type="checkbox" class="type" value="CHARGE"> Charge</label>
       </div>
     </div>
   </div>
 
+  <!-- Buttons & Mismatch Toggle -->
   <div class="actions">
     <button class="btn btn-reset" onclick="resetFilters()">Reset</button>
     <button class="btn btn-filter" onclick="fetchBins(1)">Filter</button>
+    <label class="mismatch-toggle">
+      <input type="checkbox" id="onlyMismatch" onchange="fetchBins(1)"> Sirf Mismatch dikhao
+    </label>
   </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>BIN</th>
-        <th>VENDOR</th>
-        <th>LEVEL</th>
-        <th>TYPE</th>
-        <th>BANK</th>
-        <th>COUNTRY</th>
-      </tr>
-    </thead>
-    <tbody id="resultsBody"></tbody>
-  </table>
+  <!-- Results Table -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>BIN</th>
+          <th>VENDOR</th>
+          <th>LEVEL</th>
+          <th>TYPE</th>
+          <th>BANK & CROSS-CHECK</th>
+          <th>COUNTRY</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody">
+        <tr><td colspan="6" style="text-align:center; padding: 20px;">⏳ Data load ho raha hai, 5-10 second rukhein...</td></tr>
+      </tbody>
+    </table>
+  </div>
 
+  <!-- Pagination -->
   <div class="pagination">
     <span id="statusText">Loading...</span>
     <div>
-      <button id="prevBtn" onclick="changePage(-1)">« Previous</button>
-      <button id="nextBtn" onclick="changePage(1)">Next »</button>
+      <button id="prevBtn" onclick="changePage(-1)" disabled>« Previous</button>
+      <button id="nextBtn" onclick="changePage(1)" disabled>Next »</button>
     </div>
   </div>
 </div>
@@ -93,13 +162,88 @@
 <script>
   let currentPage = 1;
   let totalPages = 1;
+  let isServerReady = false;
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
 
   function getChecked(className) {
-    return Array.from(document.querySelectorAll(`.${className}:checked`)).map(el => el.value).join(",");
+    return Array.from(document.querySelectorAll(`.${className}:checked`))
+      .map(el => el.value)
+      .join(",");
+  }
+
+  function renderBankCrossCheck(row) {
+    if (row.mismatch) {
+      const list = row.allRecords
+        .map(r => `
+          <div class="src-row">
+            <span class="src-tag">${escapeHtml(r.source)}</span>
+            <b>${escapeHtml(r.bank || "-")}</b>
+            <span style="color:#666; font-size:11px;">(${escapeHtml(r.vendor || "-")} / ${escapeHtml(r.level || "-")} / ${escapeHtml(r.country || "-")})</span>
+          </div>
+        `)
+        .join("");
+      return `<div class="badge-mismatch">⚠ Mismatch (${row.sourcesCount} sources)</div>${list}`;
+    }
+
+    const sourceNames = row.allRecords.map(r => escapeHtml(r.source)).join(", ");
+    let detailsHtml = "";
+    if (row.allRecords.length > 1) {
+      const rows = row.allRecords
+        .map(r => `<div><b>${escapeHtml(r.source)}:</b> ${escapeHtml(r.vendor || "-")} | ${escapeHtml(r.level || "-")} | ${escapeHtml(r.type || "-")} | ${escapeHtml(r.country || "-")}</div>`)
+        .join("");
+      detailsHtml = `<details><summary>All ${row.sourcesCount} sources compare karein</summary><div class="detail-box">${rows}</div></details>`;
+    }
+
+    return `
+      <div><b>${escapeHtml(row.bank || "-")}</b></div>
+      <div class="badge-match">✓ Match (${sourceNames})</div>
+      ${detailsHtml}
+    `;
+  }
+
+  // Server status check (jab tak 4 GitHub CSVs load na ho jayein)
+  async function checkStatus() {
+    try {
+      const res = await fetch("/api/status");
+      const status = await res.json();
+
+      const sourcesHtml = Object.entries(status.sources || {})
+        .map(([name, info]) => {
+          if (info.status === "OK") {
+            return `<span class="pill pill-ok">✓ ${escapeHtml(name)}: ${info.rows.toLocaleString()}</span>`;
+          }
+          return `<span class="pill pill-fail">✗ ${escapeHtml(name)}</span>`;
+        })
+        .join("");
+
+      if (sourcesHtml) {
+        document.getElementById("sourcesList").innerHTML = sourcesHtml;
+      }
+
+      if (status.ready) {
+        isServerReady = true;
+        document.getElementById("totalLoaded").innerText = `Total Unique BINs: ${status.totalUniqueBins.toLocaleString()}`;
+        fetchBins(1);
+      } else {
+        document.getElementById("totalLoaded").innerText = "Loading datasets...";
+        setTimeout(checkStatus, 2000);
+      }
+    } catch (err) {
+      setTimeout(checkStatus, 3000);
+    }
   }
 
   async function fetchBins(page = 1) {
+    if (!isServerReady) return;
     currentPage = page;
+
     const params = new URLSearchParams({
       bin: document.getElementById("binInput").value.trim(),
       bank: document.getElementById("bankInput").value.trim(),
@@ -107,31 +251,44 @@
       vendor: getChecked("vendor"),
       level: getChecked("level"),
       type: getChecked("type"),
+      onlyMismatch: document.getElementById("onlyMismatch").checked ? "true" : "",
       page: currentPage,
-      limit: 15
+      limit: 20
     });
 
-    const res = await fetch(`/api/bins?${params.toString()}`);
-    const result = await res.json();
-    totalPages = result.totalPages || 1;
-
     const tbody = document.getElementById("resultsBody");
-    tbody.innerHTML = result.data.length
-      ? result.data.map(row => `
-          <tr>
-            <td>${row.bin}</td>
-            <td>${row.vendor || "-"}</td>
-            <td>${row.level || "-"}</td>
-            <td>${row.type || "-"}</td>
-            <td>${row.bank || "-"}</td>
-            <td>${row.country || "-"}</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="6" style="text-align:center;">Koi result nahi mila.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:16px;">Searching...</td></tr>`;
 
-    document.getElementById("statusText").innerText = `Page ${result.page} of ${totalPages} (Total ${result.total} BINs)`;
-    document.getElementById("prevBtn").disabled = currentPage <= 1;
-    document.getElementById("nextBtn").disabled = currentPage >= totalPages;
+    try {
+      const res = await fetch(`/api/bins?${params.toString()}`);
+      const result = await res.json();
+
+      if (result.loading) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:16px;">⏳ Data abhi load ho raha hai...</td></tr>`;
+        return;
+      }
+
+      totalPages = result.totalPages || 1;
+      tbody.innerHTML = result.data.length
+        ? result.data.map(row => `
+            <tr>
+              <td><b>${escapeHtml(row.bin)}</b></td>
+              <td>${escapeHtml(row.vendor || "-")}</td>
+              <td>${escapeHtml(row.level || "-")}</td>
+              <td>${escapeHtml(row.type || "-")}</td>
+              <td>${renderBankCrossCheck(row)}</td>
+              <td>${escapeHtml(row.country || "-")}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6" style="text-align:center; padding:16px;">Koi result nahi mila.</td></tr>`;
+
+      document.getElementById("statusText").innerText =
+        `Page ${result.page} of ${totalPages.toLocaleString()} (Total ${result.total.toLocaleString()} BINs)`;
+      document.getElementById("prevBtn").disabled = currentPage <= 1;
+      document.getElementById("nextBtn").disabled = currentPage >= totalPages;
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:red;">Server se connect nahi ho paya.</td></tr>`;
+    }
   }
 
   function changePage(step) {
@@ -144,7 +301,15 @@
     fetchBins(1);
   }
 
-  fetchBins(1);
+  // Text box mein Enter dabane par direct search ho
+  ["binInput", "bankInput", "countryInput"].forEach(id => {
+    document.getElementById(id).addEventListener("keydown", (e) => {
+      if (e.key === "Enter") fetchBins(1);
+    });
+  });
+
+  // Start status polling
+  checkStatus();
 </script>
 
 </body>
